@@ -204,6 +204,7 @@
 												"blue",
 												"brown",
 												"indigo",
+												"fortune",
 												"skt",
 												"hexfallruten",
 												"hexfallhycenea",
@@ -235,6 +236,7 @@
 											"enum": [
 												"verdant",
 												"sanctum",
+												"koal",
 												"mist",
 												"remorse",
 												"portal",
@@ -311,10 +313,12 @@
 								"type": "array",
 								"enum": [
 									[
+										"labs",
 										"reverie",
 										"willows",
 										"shiftingcity",
-										"forum"
+										"forum",
+										"fortune"
 									]
 								]
 							},
@@ -324,6 +328,7 @@
 								"type": "array",
 								"enum": [
 									[
+										"labs",
 										"white",
 										"orange",
 										"magenta",
@@ -342,27 +347,8 @@
 										"forum",
 										"blue",
 										"brown",
-										"indigo"
-									]
-								]
-							},
-							{
-								"title": "All Bosses",
-								"description": "For 'content': automatically sets all bosses.",
-								"type": "array",
-								"enum": [
-									[
-										"kaul",
-										"azacor",
-										"snowspirit",
-										"horseman",
-										"eldrask",
-										"hekawt",
-										"godspore",
-										"sirius",
-										"huntsspoiled",
-										"huntsunspoiled",
-										"intruder"
+										"indigo",
+										"fortune"
 									]
 								]
 							},
