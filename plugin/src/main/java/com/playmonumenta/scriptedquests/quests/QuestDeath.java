@@ -47,8 +47,8 @@ public class QuestDeath {
 	private @Nullable QuestActions mActions = null;
 	private final int mPriority;
 
-	public QuestDeath(JsonObject object, int priority) throws Exception {
-		mPriority = priority;
+	public QuestDeath(JsonObject object) throws Exception {
+		mPriority = JsonUtils.getInt(object, "priority", Integer.MAX_VALUE);
 
 		Set<Entry<String, JsonElement>> entries = object.entrySet();
 		for (Entry<String, JsonElement> ent : entries) {

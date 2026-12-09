@@ -1,7 +1,5 @@
 package com.playmonumenta.scriptedquests.managers;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.playmonumenta.common.event.ZonePropertyChangeEvent;
 import com.playmonumenta.common.event.ZonePropertyChangeEvent.Change;
 import com.playmonumenta.common.zones.Zone;
@@ -11,9 +9,7 @@ import com.playmonumenta.scriptedquests.Plugin;
 import com.playmonumenta.scriptedquests.quests.QuestDeath;
 import com.playmonumenta.scriptedquests.quests.QuestLogin;
 import com.playmonumenta.scriptedquests.quests.ZoneProperty;
-import com.playmonumenta.scriptedquests.utils.MMLog;
 import com.playmonumenta.scriptedquests.utils.QuestUtils;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -121,25 +117,15 @@ public class ZoneBehaviorCoordinator implements Listener {
 	 * candidates just like property rules: they fire on their own prerequisites alone.
 	 */
 	private void loadUnscopedRules(Plugin plugin, @Nullable CommandSender sender) {
-		QuestUtils.loadScriptedQuests(plugin, "death", sender, (object, file) -> {
-			mUnscopedDeaths.add(new QuestDeath(object, priorityOf(object, file)));
+		QuestUtils.loadScriptedQuests(plugin, "death", sender, (object) -> {
+			mUnscopedDeaths.add(new QuestDeath(object));
 			return null;
 		});
 
-		QuestUtils.loadScriptedQuests(plugin, "login", sender, (object, file) -> {
-			mUnscopedLogins.add(new QuestLogin(object, priorityOf(object, file)));
+		QuestUtils.loadScriptedQuests(plugin, "login", sender, (object) -> {
+			mUnscopedLogins.add(new QuestLogin(object));
 			return null;
 		});
-	}
-
-	private static int priorityOf(JsonObject object, File file) {
-		JsonElement priority = object.get("priority");
-		if (priority == null) {
-			MMLog.warning("Unscoped rule '" + file.getPath() + "' has no priority, it will be evaluated last");
-			return Integer.MAX_VALUE;
-		}
-
-		return priority.getAsInt();
 	}
 
 	private void rebuildUnscoped(Plugin plugin, @Nullable CommandSender sender) {

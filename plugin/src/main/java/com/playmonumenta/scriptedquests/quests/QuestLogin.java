@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.playmonumenta.scriptedquests.Plugin;
 import com.playmonumenta.scriptedquests.quests.components.QuestActions;
 import com.playmonumenta.scriptedquests.quests.components.QuestPrerequisites;
+import com.playmonumenta.scriptedquests.utils.JsonUtils;
 import java.util.Map.Entry;
 import java.util.Set;
 import org.bukkit.entity.Player;
@@ -21,8 +22,8 @@ public class QuestLogin {
 	private final QuestActions mActions;
 	private final int mPriority;
 
-	public QuestLogin(JsonObject object, int priority) throws Exception {
-		mPriority = priority;
+	public QuestLogin(JsonObject object) throws Exception {
+		mPriority = JsonUtils.getInt(object, "priority", Integer.MAX_VALUE);
 		QuestActions actions = null;
 
 		Set<Entry<String, JsonElement>> entries = object.entrySet();

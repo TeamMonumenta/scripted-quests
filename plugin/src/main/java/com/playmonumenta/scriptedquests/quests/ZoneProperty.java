@@ -82,11 +82,11 @@ public class ZoneProperty {
 		//////////////////////////////////////// on_death / on_login (Optional) ////////////////////////////////////////
 		for (JsonElement entry : getJsonArrayOrEmpty(object, "on_death")) {
 			JsonObject entryObject = entry.getAsJsonObject();
-			mDeaths.add(new QuestDeath(entryObject, priorityOf(entryObject, "on_death")));
+			mDeaths.add(new QuestDeath(entryObject));
 		}
 		for (JsonElement entry : getJsonArrayOrEmpty(object, "on_login")) {
 			JsonObject entryObject = entry.getAsJsonObject();
-			mLogins.add(new QuestLogin(entryObject, priorityOf(entryObject, "on_login")));
+			mLogins.add(new QuestLogin(entryObject));
 		}
 
 		//////////////////////////////////////// events (optional) ////////////////////////////////////////
@@ -145,20 +145,6 @@ public class ZoneProperty {
 			throw new Exception("Failed to parse '" + key + "' as JSON array");
 		}
 		return array;
-	}
-
-	/*
-	 * Rules without an explicit priority are evaluated last, so that a new rule cannot
-	 * silently preempt one that already declares its precedence.
-	 */
-	private int priorityOf(JsonObject entry, String section) {
-		JsonElement priority = entry.get("priority");
-		if (priority == null) {
-			MMLog.warning("Zone property '" + mNamespaceName + ":" + mName + "' has an " + section
-				+ " entry without a priority, it will be evaluated last");
-			return Integer.MAX_VALUE;
-		}
-		return priority.getAsInt();
 	}
 
 	public void addFromOther(Plugin plugin, ZoneProperty other) {
