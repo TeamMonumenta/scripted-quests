@@ -61,12 +61,12 @@ public class ZonePropertyManager implements Listener {
 	}
 
 	/* Returns true if a rule matched, false otherwise */
-	public boolean deathEvent(PlayerDeathEvent event) {
+	public boolean deathEvent(Plugin plugin, PlayerDeathEvent event) {
 		List<QuestDeath> candidates = withActiveRules(event.getEntity(), mUnscopedDeaths, ZoneProperty::getDeaths);
 		candidates.sort(Comparator.comparingInt(QuestDeath::getPriority));
 
 		for (QuestDeath death : candidates) {
-			if (death.deathEvent(mPlugin, event)) {
+			if (death.deathEvent(plugin, event)) {
 				return true;
 			}
 		}
@@ -75,13 +75,13 @@ public class ZonePropertyManager implements Listener {
 	}
 
 	/* Returns true if any rule matched, false otherwise */
-	public boolean loginEvent(PlayerJoinEvent event) {
+	public boolean loginEvent(Plugin plugin, PlayerJoinEvent event) {
 		boolean isSuccess = false;
 		List<QuestLogin> candidates = withActiveRules(event.getPlayer(), mUnscopedLogins, ZoneProperty::getLogins);
 		candidates.sort(Comparator.comparingInt(QuestLogin::getPriority));
 
 		for (QuestLogin login : candidates) {
-			if (login.loginEvent(mPlugin, event)) {
+			if (login.loginEvent(plugin, event)) {
 				isSuccess = true;
 			}
 		}
