@@ -1,7 +1,6 @@
 package com.playmonumenta.scriptedquests.managers;
 
 import com.playmonumenta.common.event.ZonePropertyChangeEvent;
-import com.playmonumenta.common.event.ZonePropertyChangeEvent.Change;
 import com.playmonumenta.common.zones.Zone;
 import com.playmonumenta.common.zones.ZoneFragment;
 import com.playmonumenta.common.zones.ZoneManager;
@@ -48,12 +47,16 @@ public class ZonePropertyManager implements Listener {
 
 	@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
 	public void zonePropertyChangeEvent(ZonePropertyChangeEvent event) {
-		ZoneProperty property = lookup(event.getNamespaceName(), event.getPropertyName());
+		String rawProperty = event.getProperty();
+		boolean isRemoval = rawProperty.startsWith("!");
+		String propertyName = isRemoval ? rawProperty.substring(1) : rawProperty;
+
+		ZoneProperty property = lookup(event.getNamespaceName(), propertyName);
 		if (property == null) {
 			return;
 		}
 
-		if (event.getChange() == Change.REMOVED) {
+		if (isRemoval) {
 			property.changeExitEvent(mPlugin, event.getPlayer());
 		} else {
 			property.changeEnterEvent(mPlugin, event.getPlayer());
