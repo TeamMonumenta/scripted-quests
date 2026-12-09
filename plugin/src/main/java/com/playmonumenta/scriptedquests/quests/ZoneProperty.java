@@ -31,6 +31,10 @@ import org.bukkit.entity.Player;
  * of properties; the property file itself is always addressed by its plain name.
  */
 public class ZoneProperty {
+	private static final Set<String> KNOWN_KEYS = Set.of(
+		"namespace", "name", "display_name", "on_enter", "on_exit", "on_death", "on_login", "events"
+	);
+
 	private final String mNamespaceName;
 	private final String mName;
 	private final String mDisplayName;
@@ -100,9 +104,7 @@ public class ZoneProperty {
 		for (Entry<String, JsonElement> ent : entries) {
 			String key = ent.getKey();
 
-			if (!key.equals("namespace") && !key.equals("name") && !key.equals("display_name")
-				    && !key.equals("on_enter") && !key.equals("on_exit")
-				    && !key.equals("on_death") && !key.equals("on_login") && !key.equals("events")) {
+			if (!KNOWN_KEYS.contains(key)) {
 				throw new Exception("Unknown quest key: " + key);
 			}
 		}
