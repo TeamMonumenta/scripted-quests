@@ -124,7 +124,8 @@ public class GrowableAPI {
 	 * Throws an exception if saving the growable to the auto-computed path fails.
 	 */
 	public static GrowableStructure add(String label, Location origin, int maxDepth) throws Exception {
-		String path = Paths.get(Plugin.getInstance().getDataFolder().getPath(), "growables", "common", label + ".json").toString();
+		// TODO: this path shouldn't be hardcoded, should be in a config somewhere
+		String path = Paths.get(Plugin.getInstance().getDataFolder().getPath(), "growables", "0_common", label + ".json").toString();
 
 		GrowableStructure growable = new GrowableStructure(path, origin, label, maxDepth);
 		getInstance().mGrowables.put(label, growable);
