@@ -20,7 +20,7 @@ import com.playmonumenta.scriptedquests.managers.QuestNpcManager;
 import com.playmonumenta.scriptedquests.managers.RaceManager;
 import com.playmonumenta.scriptedquests.managers.TranslationsManager;
 import com.playmonumenta.scriptedquests.managers.WaypointManager;
-import com.playmonumenta.scriptedquests.managers.ZoneBehaviorCoordinator;
+import com.playmonumenta.scriptedquests.managers.ZonePropertyManager;
 import com.playmonumenta.scriptedquests.protocollib.ProtocolLibIntegration;
 import com.playmonumenta.scriptedquests.timers.CommandTimerManager;
 import com.playmonumenta.scriptedquests.utils.MMLog;
@@ -65,7 +65,7 @@ public class Plugin extends JavaPlugin {
 	private @MonotonicNonNull TranslationsManager mTranslationsManager;
 	public @MonotonicNonNull CodeManager mCodeManager;
 	public @MonotonicNonNull ZoneFileManager mZoneFileManager;
-	public @MonotonicNonNull ZoneBehaviorCoordinator mZoneBehaviorCoordinator;
+	public @MonotonicNonNull ZonePropertyManager mZonePropertyManager;
 	public @MonotonicNonNull ZonePropertyGroupManager mZonePropertyGroupManager;
 	public @MonotonicNonNull WaypointManager mWaypointManager;
 	public @MonotonicNonNull GuiManager mGuiManager;
@@ -144,7 +144,7 @@ public class Plugin extends JavaPlugin {
 		mCodeManager = new CodeManager();
 		mZoneEventListener = new ZoneEventListener(this);
 		mZoneFileManager = ZoneFileManager.createInstance();
-		mZoneBehaviorCoordinator = new ZoneBehaviorCoordinator(this);
+		mZonePropertyManager = new ZonePropertyManager(this);
 		mZonePropertyGroupManager = new ZonePropertyGroupManager();
 		mTimerManager = new CommandTimerManager(this);
 		mWaypointManager = new WaypointManager(this);
@@ -162,7 +162,7 @@ public class Plugin extends JavaPlugin {
 			manager.registerEvents(mTranslationsManager, this);
 		}
 		manager.registerEvents(mTimerManager, this);
-		manager.registerEvents(mZoneBehaviorCoordinator, this);
+		manager.registerEvents(mZonePropertyManager, this);
 		manager.registerEvents(mTradeManager, this);
 		manager.registerEvents(mZoneEventListener, this);
 
@@ -216,7 +216,7 @@ public class Plugin extends JavaPlugin {
 		mLeaderboardManager.reload(this, sender);
 		mRaceManager.reload(this, sender);
 		mCodeManager.reload(this, sender);
-		mZoneBehaviorCoordinator.reload(this, sender);
+		mZonePropertyManager.reload(this, sender);
 		mZoneEventListener.update();
 		GrowableAPI.reload(sender);
 		mGuiManager.reload(this, sender);

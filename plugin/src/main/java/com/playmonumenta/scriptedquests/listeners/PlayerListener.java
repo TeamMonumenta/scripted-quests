@@ -152,7 +152,7 @@ public class PlayerListener implements Listener {
 	@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
 	public void playerDeathEvent(PlayerDeathEvent event) {
 		Player player = event.getEntity();
-		mPlugin.mZoneBehaviorCoordinator.deathEvent(event);
+		mPlugin.mZonePropertyManager.deathEvent(event);
 		SongManager.onDeath(player);
 
 		List<DeathLocation> deathEntries;
@@ -247,7 +247,7 @@ public class PlayerListener implements Listener {
 			@Override
 			public void run() {
 				mPlugin.mRaceManager.onLogin(event.getPlayer());
-				mPlugin.mZoneBehaviorCoordinator.loginEvent(event);
+				mPlugin.mZonePropertyManager.loginEvent(event);
 			}
 		}.runTaskLater(mPlugin, 3);
 	}

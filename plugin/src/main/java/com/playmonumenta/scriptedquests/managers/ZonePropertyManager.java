@@ -28,7 +28,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.jetbrains.annotations.Nullable;
 
 /*
- * The single owner of zone behavior dispatch.
+ * Loads zone_properties files and dispatches everything they declare.
  *
  * Enter and exit are routed by (namespace, name) from the zone property change event.
  * Death and login rules are evaluated in two groups: the unscoped rules in death and login,
@@ -36,13 +36,13 @@ import org.jetbrains.annotations.Nullable;
  * location. Both groups are ordered by priority, then by namespace, property name and array
  * index. Death stops at the first match, login runs every match.
  */
-public class ZoneBehaviorCoordinator implements Listener {
+public class ZonePropertyManager implements Listener {
 	private final Plugin mPlugin;
 	private final Map<String, Map<String, ZoneProperty>> mZoneProperties = new HashMap<>();
 	private final List<QuestDeath> mUnscopedDeaths = new ArrayList<>();
 	private final List<QuestLogin> mUnscopedLogins = new ArrayList<>();
 
-	public ZoneBehaviorCoordinator(Plugin plugin) {
+	public ZonePropertyManager(Plugin plugin) {
 		mPlugin = plugin;
 	}
 
