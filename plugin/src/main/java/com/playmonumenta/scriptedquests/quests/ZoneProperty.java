@@ -28,7 +28,7 @@ import org.bukkit.entity.Player;
  *
  * Properties are grouped into namespaces by the zone geometry, which is loaded from
  * zone_namespaces. A property name may start with # in that geometry to refer to a group
- * of properties; the behavior file itself is always addressed by its plain name.
+ * of properties; the property file itself is always addressed by its plain name.
  */
 public class ZoneProperty {
 	private final String mNamespaceName;

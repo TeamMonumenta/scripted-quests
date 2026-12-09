@@ -306,7 +306,7 @@ class Rule:
     target: PropertyKey | None
 
     def entry(self):
-        """The rule as it appears inside a behavior file."""
+        """The rule as it appears inside a property file."""
 
         return {'priority': self.priority, **self.data}
 
