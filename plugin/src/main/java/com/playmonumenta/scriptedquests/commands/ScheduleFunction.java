@@ -13,7 +13,6 @@ import dev.jorel.commandapi.arguments.TimeArgument;
 import dev.jorel.commandapi.wrappers.FunctionWrapper;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -110,7 +109,7 @@ public class ScheduleFunction {
 		}
 	}
 
-	private static class SenderDelayedTasks {
+	private class SenderDelayedTasks {
 		private final Map<NamespacedKey, PriorityQueue<DelayedFunction>> mDelayedFunctions = new HashMap<>();
 
 		// Monumenta add mode does not cancel any scheduled functions for this sender
@@ -126,15 +125,13 @@ public class ScheduleFunction {
 			int targetTick = delayedFunction.mTargetTick;
 			PriorityQueue<DelayedFunction> functions = mDelayedFunctions.get(key);
 			if (functions != null) {
-				Iterator<DelayedFunction> it = functions.iterator();
-				while (it.hasNext()) {
-					DelayedFunction testFunction = it.next();
+				functions.removeIf(testFunction -> {
 					if (testFunction.mTargetTick > targetTick) {
-						break;
+						return false;
 					}
-					testFunction.setCancelled();
-					it.remove();
-				}
+					cancel(testFunction);
+					return true;
+				});
 			}
 			addDelayedFunction(delayedFunction);
 		}
@@ -167,13 +164,18 @@ public class ScheduleFunction {
 			}
 
 			for (DelayedFunction function : functionQueue) {
-				function.setCancelled();
+				cancel(function);
 			}
 			return functionQueue.size();
 		}
 
 		protected boolean isEmpty() {
 			return mDelayedFunctions.isEmpty();
+		}
+
+		private void cancel(DelayedFunction function) {
+			function.setCancelled();
+			mActions.remove(function);
 		}
 	}
 
@@ -191,14 +193,8 @@ public class ScheduleFunction {
 		@Override
 		public void run() {
 			int currentTick = Bukkit.getCurrentTick();
-			Iterator<DelayedAction> it = mActions.iterator();
-			while (it.hasNext()) {
-				DelayedAction entry = it.next();
-
-				if (entry.mTargetTick > currentTick) {
-					break;
-				}
-
+			while (!mActions.isEmpty() && mActions.peek().mTargetTick <= currentTick) {
+				DelayedAction entry = mActions.poll();
 				mActionsToRun.add(entry);
 				if (entry instanceof DelayedFunction delayedFunction) {
 					Object senderKey = delayedFunction.mSenderKey;
@@ -213,7 +209,6 @@ public class ScheduleFunction {
 					}
 				}
 				MMLog.debug("Preparing to run " + entry);
-				it.remove();
 			}
 
 			for (DelayedAction entry : mActionsToRun) {
