@@ -13,12 +13,14 @@ import dev.jorel.commandapi.arguments.TimeArgument;
 import dev.jorel.commandapi.wrappers.FunctionWrapper;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ProxiedCommandSender;
 import org.bukkit.entity.Entity;
@@ -27,15 +29,18 @@ import org.jetbrains.annotations.Nullable;
 public class ScheduleFunction {
 	private abstract static class DelayedAction implements Comparable<DelayedAction> {
 		protected final int mTargetTick;
+		private final long mSequence;
 		private boolean mCancelled = false;
 
 		@Override
 		public int compareTo(DelayedAction other) {
-			return Integer.compare(mTargetTick, other.mTargetTick);
+			int result = Integer.compare(mTargetTick, other.mTargetTick);
+			return result != 0 ? result : Long.compare(mSequence, other.mSequence);
 		}
 
-		private DelayedAction(int targetTick) {
+		private DelayedAction(int targetTick, long sequence) {
 			mTargetTick = targetTick;
+			mSequence = sequence;
 		}
 
 		protected boolean isCancelled() {
@@ -50,12 +55,12 @@ public class ScheduleFunction {
 	}
 
 	private static class DelayedFunction extends DelayedAction {
-		private final CommandSender mSender;
+		private final Object mSenderKey;
 		private final FunctionWrapper mFunction;
 
-		private DelayedFunction(int ticksDelay, CommandSender sender, FunctionWrapper functionIn) {
-			super(ticksDelay);
-			mSender = sender;
+		private DelayedFunction(int ticksDelay, long sequence, Object senderKey, FunctionWrapper functionIn) {
+			super(ticksDelay, sequence);
+			mSenderKey = senderKey;
 			mFunction = functionIn;
 		}
 
@@ -70,7 +75,7 @@ public class ScheduleFunction {
 		@Override
 		public String toString() {
 			return "DelayedFunction{" +
-				       "mSender=" + mSender +
+				       "mSenderKey=" + mSenderKey +
 				       "mFunction=" + mFunction.getKey() +
 				       '}';
 		}
@@ -80,8 +85,8 @@ public class ScheduleFunction {
 		private final CommandSender mSender;
 		private final String mCommand;
 
-		private DelayedCommand(int ticksDelay, CommandSender sender, String command) {
-			super(ticksDelay);
+		private DelayedCommand(int ticksDelay, long sequence, CommandSender sender, String command) {
+			super(ticksDelay, sequence);
 			mSender = sender;
 			mCommand = command;
 		}
@@ -107,7 +112,7 @@ public class ScheduleFunction {
 		}
 	}
 
-	private static class SenderDelayedTasks {
+	private class SenderDelayedTasks {
 		private final Map<NamespacedKey, PriorityQueue<DelayedFunction>> mDelayedFunctions = new HashMap<>();
 
 		// Monumenta add mode does not cancel any scheduled functions for this sender
@@ -123,15 +128,13 @@ public class ScheduleFunction {
 			int targetTick = delayedFunction.mTargetTick;
 			PriorityQueue<DelayedFunction> functions = mDelayedFunctions.get(key);
 			if (functions != null) {
-				Iterator<DelayedFunction> it = functions.iterator();
-				while (it.hasNext()) {
-					DelayedFunction testFunction = it.next();
+				functions.removeIf(testFunction -> {
 					if (testFunction.mTargetTick > targetTick) {
-						break;
+						return false;
 					}
-					testFunction.setCancelled();
-					it.remove();
-				}
+					cancel(testFunction);
+					return true;
+				});
 			}
 			addDelayedFunction(delayedFunction);
 		}
@@ -164,7 +167,7 @@ public class ScheduleFunction {
 			}
 
 			for (DelayedFunction function : functionQueue) {
-				function.setCancelled();
+				cancel(function);
 			}
 			return functionQueue.size();
 		}
@@ -172,12 +175,21 @@ public class ScheduleFunction {
 		protected boolean isEmpty() {
 			return mDelayedFunctions.isEmpty();
 		}
+
+		private void cancel(DelayedFunction function) {
+			function.setCancelled();
+			mActions.remove(function);
+		}
+	}
+
+	private record BlockKey(UUID world, int x, int y, int z) {
 	}
 
 	private final PriorityQueue<DelayedAction> mActions = new PriorityQueue<>();
-	private final Map<CommandSender, SenderDelayedTasks> mSenderDelayedTasks = new HashMap<>();
+	private final Map<Object, SenderDelayedTasks> mSenderDelayedTasks = new HashMap<>();
 	private final Plugin mPlugin;
 	private @Nullable Integer mTaskId = null;
+	private long mNextSequence = 0;
 	private final Runnable mRunnable = new Runnable() {
 		// Re-use the same temporary list each iteration
 		private final List<DelayedAction> mActionsToRun = new ArrayList<>();
@@ -185,29 +197,22 @@ public class ScheduleFunction {
 		@Override
 		public void run() {
 			int currentTick = Bukkit.getCurrentTick();
-			Iterator<DelayedAction> it = mActions.iterator();
-			while (it.hasNext()) {
-				DelayedAction entry = it.next();
-
-				if (entry.mTargetTick > currentTick) {
-					break;
-				}
-
+			while (!mActions.isEmpty() && mActions.peek().mTargetTick <= currentTick) {
+				DelayedAction entry = mActions.poll();
 				mActionsToRun.add(entry);
 				if (entry instanceof DelayedFunction delayedFunction) {
-					CommandSender sender = delayedFunction.mSender;
-					SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(sender);
+					Object senderKey = delayedFunction.mSenderKey;
+					SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(senderKey);
 					if (senderDelayedTasks == null) {
 						MMLog.warning("[ScheduleFunction] Somehow running a delayed function for an unregistered sender");
 					} else {
 						senderDelayedTasks.removeDelayedFunction(delayedFunction);
 						if (senderDelayedTasks.isEmpty()) {
-							mSenderDelayedTasks.remove(sender);
+							mSenderDelayedTasks.remove(senderKey);
 						}
 					}
 				}
 				MMLog.debug("Preparing to run " + entry);
-				it.remove();
 			}
 
 			for (DelayedAction entry : mActionsToRun) {
@@ -285,6 +290,19 @@ public class ScheduleFunction {
 			.register();
 	}
 
+	/* Replace, append and clear act on the functions of whoever they run as, which outlives the sender object */
+	private static Object senderKey(CommandSender sender) {
+		CommandSender callee = sender instanceof ProxiedCommandSender proxied ? proxied.getCallee() : sender;
+		if (callee instanceof Entity entity) {
+			return entity.getUniqueId();
+		}
+		if (callee instanceof BlockCommandSender blockSender) {
+			Block block = blockSender.getBlock();
+			return new BlockKey(block.getWorld().getUID(), block.getX(), block.getY(), block.getZ());
+		}
+		return callee;
+	}
+
 	private int getTargetTick(int ticksDelay) {
 		return ticksDelay + Bukkit.getCurrentTick();
 	}
@@ -299,9 +317,10 @@ public class ScheduleFunction {
 
 	private int addDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
-		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(sender, k -> new SenderDelayedTasks());
+		Object senderKey = senderKey(sender);
+		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, sender, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
 			senderDelayedTasks.addDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
@@ -310,15 +329,16 @@ public class ScheduleFunction {
 
 	private int addDelayedCommand(CommandSender sender, String command, int ticks) {
 		int targetTick = getTargetTick(ticks);
-		addDelayedAction(new DelayedCommand(targetTick, sender, command));
+		addDelayedAction(new DelayedCommand(targetTick, mNextSequence++, sender, command));
 		return targetTick;
 	}
 
 	private int appendDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
-		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(sender, k -> new SenderDelayedTasks());
+		Object senderKey = senderKey(sender);
+		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, sender, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
 			senderDelayedTasks.appendDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
@@ -327,9 +347,10 @@ public class ScheduleFunction {
 
 	private int replaceDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
-		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(sender, k -> new SenderDelayedTasks());
+		Object senderKey = senderKey(sender);
+		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, sender, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
 			senderDelayedTasks.replaceDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
@@ -338,13 +359,14 @@ public class ScheduleFunction {
 
 	private int clearDelayedFunction(CommandSender sender, FunctionWrapper[] functions) {
 		int cleared = 0;
-		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(sender);
+		Object senderKey = senderKey(sender);
+		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(senderKey);
 		if (senderDelayedTasks != null) {
 			for (FunctionWrapper function : functions) {
 				cleared += senderDelayedTasks.clearDelayedFunction(function.getKey());
 			}
 			if (senderDelayedTasks.isEmpty()) {
-				mSenderDelayedTasks.remove(sender);
+				mSenderDelayedTasks.remove(senderKey);
 			}
 		}
 		return cleared;
@@ -352,9 +374,10 @@ public class ScheduleFunction {
 
 	/* Run all the remaining commands now, even though they are scheduled for later */
 	public void cancel() {
-		for (DelayedAction entry : new PriorityQueue<>(mActions)) {
+		PriorityQueue<DelayedAction> remaining = new PriorityQueue<>(mActions);
+		while (!remaining.isEmpty()) {
 			// Note that these functions might add more functions... but there's nothing we can do about that
-			entry.run();
+			remaining.poll().run();
 		}
 		mActions.clear();
 
