@@ -240,7 +240,7 @@ class PropertyFile:
     def merge(self, other):
         """Appends the sections of another file that declares the same property."""
 
-        for section in ('quest_components', 'on_enter', 'on_exit', 'on_death', 'on_login'):
+        for section in ('quest_components', 'on_enter', 'on_exit', 'on_death', 'on_login', 'timers'):
             entries = other.get(section)
             if isinstance(entries, list) and entries:
                 self.data.setdefault(section, []).extend(entries)
@@ -285,7 +285,7 @@ class PropertyFile:
         if 'on_enter' in self.data:
             rendered['on_enter'] = self.data['on_enter']
 
-        for section in ('on_exit', 'on_death', 'on_login'):
+        for section in ('on_exit', 'on_death', 'on_login', 'timers'):
             if self.data.get(section):
                 rendered[section] = self.data[section]
 
