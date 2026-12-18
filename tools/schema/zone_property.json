@@ -76,8 +76,39 @@
                 "$ref": "quest_login.json"
             }
         },
-        "events": {
+        "timers": {
+            "required": false,
             "propertyOrder": 8,
+            "title": "timers",
+            "description": "Commands that run every period ticks in each world where at least one player is in a zone with this property",
+            "type": "array",
+            "format": "tabs",
+            "items": {
+                "title": "Timer",
+                "additionalProperties": false,
+                "defaultProperties": ["period", "command"],
+                "properties": {
+                    "period": {
+                        "propertyOrder": 1,
+                        "required": true,
+                        "title": "period",
+                        "description": "Number of ticks between runs",
+                        "type": "integer",
+                        "minimum": 1,
+                        "default": 20
+                    },
+                    "command": {
+                        "propertyOrder": 2,
+                        "required": true,
+                        "title": "command",
+                        "description": "Command to run as the console at the location of a player in the zone",
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "events": {
+            "propertyOrder": 9,
             "required": false,
             "title": "Events",
             "additionalProperties": false,
