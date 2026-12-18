@@ -3,7 +3,7 @@
     "defaultProperties": [
         "namespace",
         "name",
-        "quest_components"
+        "on_enter"
     ],
     "additionalProperties": false,
     "properties": {
@@ -19,7 +19,7 @@
             "required": true,
             "propertyOrder": 2,
             "title": "name",
-            "description": "Unique property name within a namespace; names starting with ! are run when the property is removed",
+            "description": "Unique property name within a namespace. The property file is addressed by this plain name; use on_exit for behavior when the property is removed.",
             "type": "string"
         },
         "display_name": {
@@ -28,11 +28,11 @@
             "description": "Optional display name of the NPC, necessary if regular text is used in dialog",
             "type": "string"
         },
-        "quest_components": {
-            "required": true,
+        "on_enter": {
+            "required": false,
             "propertyOrder": 4,
-            "title": "quest_components",
-            "description": "A list of actions with associated prerequisites",
+            "title": "on_enter",
+            "description": "Actions that run when the player enters a zone with this property",
             "type": "array",
             "format": "tabs",
             "items": {
@@ -40,8 +40,44 @@
                 "$ref": "quest_component.json"
             }
         },
-        "events": {
+        "on_exit": {
+            "required": false,
             "propertyOrder": 5,
+            "title": "on_exit",
+            "description": "Actions that run when the player leaves a zone with this property",
+            "type": "array",
+            "format": "tabs",
+            "items": {
+                "title": "Quest component",
+                "$ref": "quest_component.json"
+            }
+        },
+        "on_death": {
+            "required": false,
+            "propertyOrder": 6,
+            "title": "on_death",
+            "description": "Death rules that apply while the player is in a zone with this property",
+            "type": "array",
+            "format": "tabs",
+            "items": {
+                "title": "Quest death",
+                "$ref": "quest_death.json"
+            }
+        },
+        "on_login": {
+            "required": false,
+            "propertyOrder": 7,
+            "title": "on_login",
+            "description": "Login rules that apply while the player is in a zone with this property",
+            "type": "array",
+            "format": "tabs",
+            "items": {
+                "title": "Quest login",
+                "$ref": "quest_login.json"
+            }
+        },
+        "events": {
+            "propertyOrder": 8,
             "required": false,
             "title": "Events",
             "additionalProperties": false,

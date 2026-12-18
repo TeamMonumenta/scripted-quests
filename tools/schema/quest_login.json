@@ -25,6 +25,13 @@
             "propertyOrder": 3,
             "required": true,
 			"$ref": "actions.json"
+		},
+		"priority": {
+            "propertyOrder": 4,
+            "required": false,
+			"title": "priority",
+			"description": "Rules with a lower priority run first. Defaults to the lowest priority when omitted.",
+			"type": "integer"
 		}
     }
 }
