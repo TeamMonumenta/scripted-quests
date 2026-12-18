@@ -8,7 +8,7 @@ import com.playmonumenta.scriptedquests.Plugin;
 import com.playmonumenta.scriptedquests.quests.QuestDeath;
 import com.playmonumenta.scriptedquests.quests.QuestLogin;
 import com.playmonumenta.scriptedquests.quests.ZoneProperty;
-import com.playmonumenta.scriptedquests.quests.ZonePropertyTimer;
+import com.playmonumenta.scriptedquests.quests.ZoneTimer;
 import com.playmonumenta.scriptedquests.utils.NmsUtils;
 import com.playmonumenta.scriptedquests.utils.QuestUtils;
 import java.util.ArrayList;
@@ -48,9 +48,9 @@ public class ZonePropertyManager implements Listener {
 	private static final class TimerEntry {
 		private final String mNamespace;
 		private final String mName;
-		private final ZonePropertyTimer mTimer;
+		private final ZoneTimer mTimer;
 
-		private TimerEntry(String namespace, String name, ZonePropertyTimer timer) {
+		private TimerEntry(String namespace, String name, ZoneTimer timer) {
 			mNamespace = namespace;
 			mName = name;
 			mTimer = timer;
@@ -247,7 +247,7 @@ public class ZonePropertyManager implements Listener {
 				if (property == null) {
 					continue;
 				}
-				for (ZonePropertyTimer timer : property.getTimers()) {
+				for (ZoneTimer timer : property.getTimers()) {
 					int period = timer.getPeriod();
 					int offset = nextOffsets.getOrDefault(period, 0);
 					timer.setOffset(offset);
@@ -270,7 +270,7 @@ public class ZonePropertyManager implements Listener {
 		}
 
 		for (TimerEntry entry : mTimers) {
-			ZonePropertyTimer timer = entry.mTimer;
+			ZoneTimer timer = entry.mTimer;
 			if ((mTick + timer.getOffset()) % timer.getPeriod() != 0) {
 				continue;
 			}

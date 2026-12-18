@@ -12,19 +12,19 @@ import java.util.Set;
  * zone with the owning property. The offset is assigned when the files are loaded so
  * that timers with the same period do not all fire on the same tick.
  */
-public class ZonePropertyTimer {
+public class ZoneTimer {
 	private static final Set<String> KNOWN_KEYS = Set.of("period", "command");
 
 	private final int mPeriod;
 	private final String mCommand;
 	private int mOffset = 0;
 
-	private ZonePropertyTimer(int period, String command) {
+	private ZoneTimer(int period, String command) {
 		mPeriod = period;
 		mCommand = command;
 	}
 
-	public static ZonePropertyTimer fromJson(JsonElement jsonElement) throws Exception {
+	public static ZoneTimer fromJson(JsonElement jsonElement) throws Exception {
 		JsonObject jsonObject = jsonElement.getAsJsonObject();
 		if (jsonObject == null) {
 			throw new Exception("Timer entry must be an object");
@@ -54,7 +54,7 @@ public class ZonePropertyTimer {
 			throw new Exception("Invalid command: '" + command + "'");
 		}
 
-		return new ZonePropertyTimer(period, command);
+		return new ZoneTimer(period, command);
 	}
 
 	public int getPeriod() {

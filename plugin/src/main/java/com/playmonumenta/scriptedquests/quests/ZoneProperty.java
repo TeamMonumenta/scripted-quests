@@ -42,7 +42,7 @@ public class ZoneProperty {
 	private final QuestComponentList mExitComponents = new QuestComponentList();
 	private final List<QuestDeath> mDeaths = new ArrayList<>();
 	private final List<QuestLogin> mLogins = new ArrayList<>();
-	private final List<ZonePropertyTimer> mTimers = new ArrayList<>();
+	private final List<ZoneTimer> mTimers = new ArrayList<>();
 	private final List<ZoneEvent> mEvents = new ArrayList<>();
 
 	public ZoneProperty(JsonObject object) throws Exception {
@@ -96,7 +96,7 @@ public class ZoneProperty {
 
 		//////////////////////////////////////// timers (optional) ////////////////////////////////////////
 		for (JsonElement entry : getJsonArrayOrEmpty(object, "timers")) {
-			mTimers.add(ZonePropertyTimer.fromJson(entry));
+			mTimers.add(ZoneTimer.fromJson(entry));
 		}
 
 		//////////////////////////////////////// events (optional) ////////////////////////////////////////
@@ -189,7 +189,7 @@ public class ZoneProperty {
 		return mLogins;
 	}
 
-	public List<ZonePropertyTimer> getTimers() {
+	public List<ZoneTimer> getTimers() {
 		return mTimers;
 	}
 
