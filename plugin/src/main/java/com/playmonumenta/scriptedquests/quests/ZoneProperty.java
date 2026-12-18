@@ -22,9 +22,9 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 
 /*
- * Everything one zone property does, in one file: on_enter, on_exit, on_death, on_login
- * and events. Every section is optional, so a file that only carries on_death rules is
- * valid and does nothing when the property is entered or left.
+ * Everything one zone property does, in one file: on_enter, on_exit, on_death, on_login,
+ * timers and events. Every section is optional, so a file that only carries on_death rules
+ * is valid and does nothing when the property is entered or left.
  *
  * Properties are grouped into namespaces by the zone geometry, which is loaded from
  * zone_namespaces. A property name may start with # in that geometry to refer to a group
@@ -32,7 +32,7 @@ import org.bukkit.entity.Player;
  */
 public class ZoneProperty {
 	private static final Set<String> KNOWN_KEYS = Set.of(
-		"namespace", "name", "display_name", "on_enter", "on_exit", "on_death", "on_login", "events"
+		"namespace", "name", "display_name", "on_enter", "on_exit", "on_death", "on_login", "timers", "events"
 	);
 
 	private final String mNamespaceName;
@@ -42,6 +42,7 @@ public class ZoneProperty {
 	private final QuestComponentList mExitComponents = new QuestComponentList();
 	private final List<QuestDeath> mDeaths = new ArrayList<>();
 	private final List<QuestLogin> mLogins = new ArrayList<>();
+	private final List<ZoneTimer> mTimers = new ArrayList<>();
 	private final List<ZoneEvent> mEvents = new ArrayList<>();
 
 	public ZoneProperty(JsonObject object) throws Exception {
@@ -91,6 +92,11 @@ public class ZoneProperty {
 		for (JsonElement entry : getJsonArrayOrEmpty(object, "on_login")) {
 			JsonObject entryObject = entry.getAsJsonObject();
 			mLogins.add(new QuestLogin(entryObject));
+		}
+
+		//////////////////////////////////////// timers (optional) ////////////////////////////////////////
+		for (JsonElement entry : getJsonArrayOrEmpty(object, "timers")) {
+			mTimers.add(ZoneTimer.fromJson(entry));
 		}
 
 		//////////////////////////////////////// events (optional) ////////////////////////////////////////
@@ -163,6 +169,7 @@ public class ZoneProperty {
 		}
 		mDeaths.addAll(other.mDeaths);
 		mLogins.addAll(other.mLogins);
+		mTimers.addAll(other.mTimers);
 		mEvents.addAll(other.mEvents);
 	}
 
@@ -180,6 +187,10 @@ public class ZoneProperty {
 
 	public List<QuestLogin> getLogins() {
 		return mLogins;
+	}
+
+	public List<ZoneTimer> getTimers() {
+		return mTimers;
 	}
 
 	private List<QuestComponent> getEnterComponents() {
