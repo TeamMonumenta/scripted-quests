@@ -9,7 +9,7 @@ import java.util.Set;
 
 /*
  * A command that runs every N ticks in each world where at least one player is in a
- * zone with the owning property. The offset is assigned when the files are loaded so
+ * zone with the owning property. Offsets are assigned per world by the manager so
  * that timers with the same period do not all fire on the same tick.
  */
 public class ZoneTimer {
@@ -17,7 +17,6 @@ public class ZoneTimer {
 
 	private final int mPeriod;
 	private final String mCommand;
-	private int mOffset = 0;
 
 	private ZoneTimer(int period, String command) {
 		mPeriod = period;
@@ -63,13 +62,5 @@ public class ZoneTimer {
 
 	public String getCommand() {
 		return mCommand;
-	}
-
-	public int getOffset() {
-		return mOffset;
-	}
-
-	public void setOffset(int offset) {
-		mOffset = offset;
 	}
 }

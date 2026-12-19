@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +24,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -30,8 +32,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,24 +47,33 @@ import org.jetbrains.annotations.Nullable;
  * index. Death stops at the first match, login runs every match.
  */
 public class ZonePropertyManager implements Listener {
+	private record PropertyKey(String namespace, String name) {
+	}
+
+	private record TimerKey(PropertyKey property, int index) {
+	}
+
+	private record WorldTimerKey(UUID worldId, TimerKey timer) {
+	}
+
 	private static final class TimerEntry {
-		private final String mNamespace;
-		private final String mName;
+		private final TimerKey mKey;
 		private final ZoneTimer mTimer;
 
-		private TimerEntry(String namespace, String name, ZoneTimer timer) {
-			mNamespace = namespace;
-			mName = name;
+		private TimerEntry(TimerKey key, ZoneTimer timer) {
+			mKey = key;
 			mTimer = timer;
 		}
 	}
 
 	private final Plugin mPlugin;
 	private final Map<String, Map<String, ZoneProperty>> mZoneProperties = new HashMap<>();
-	private final Map<String, Map<String, Set<UUID>>> mActivePlayers = new HashMap<>();
+	private final Map<PropertyKey, Set<UUID>> mActiveWorlds = new HashMap<>();
 	private final List<QuestDeath> mUnscopedDeaths = new ArrayList<>();
 	private final List<QuestLogin> mUnscopedLogins = new ArrayList<>();
 	private final List<TimerEntry> mTimers = new ArrayList<>();
+	private final Map<WorldTimerKey, Integer> mTimerOffsets = new HashMap<>();
+	private final Map<Integer, Integer> mNextOffsets = new HashMap<>();
 	private long mTick = 0;
 
 	public ZonePropertyManager(Plugin plugin) {
@@ -83,12 +94,6 @@ public class ZonePropertyManager implements Listener {
 		String propertyName = isRemoval ? rawProperty.substring(1) : rawProperty;
 		String namespaceName = event.getNamespaceName();
 
-		if (isRemoval) {
-			removeActivePlayer(namespaceName, propertyName, player.getUniqueId());
-		} else {
-			addActivePlayer(namespaceName, propertyName, player.getUniqueId());
-		}
-
 		ZoneProperty property = lookup(namespaceName, propertyName);
 		if (property == null) {
 			return;
@@ -97,6 +102,9 @@ public class ZonePropertyManager implements Listener {
 		if (isRemoval) {
 			property.changeExitEvent(mPlugin, player);
 		} else {
+			if (!property.getTimers().isEmpty()) {
+				addActiveWorld(namespaceName, propertyName, player.getWorld().getUID());
+			}
 			property.changeEnterEvent(mPlugin, player);
 		}
 	}
@@ -107,13 +115,8 @@ public class ZonePropertyManager implements Listener {
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
-	public void playerQuitEvent(PlayerQuitEvent event) {
-		UUID uuid = event.getPlayer().getUniqueId();
-		for (Map<String, Set<UUID>> namespace : mActivePlayers.values()) {
-			for (Set<UUID> players : namespace.values()) {
-				players.remove(uuid);
-			}
-		}
+	public void playerChangedWorldEvent(PlayerChangedWorldEvent event) {
+		refreshActiveProperties(event.getPlayer());
 	}
 
 	/* Returns true if a rule matched, false otherwise */
@@ -166,7 +169,7 @@ public class ZonePropertyManager implements Listener {
 		});
 
 		rebuildTimers();
-		mActivePlayers.clear();
+		mActiveWorlds.clear();
 		for (Player player : Bukkit.getOnlinePlayers()) {
 			refreshActiveProperties(player);
 		}
@@ -231,7 +234,7 @@ public class ZonePropertyManager implements Listener {
 
 	private void rebuildTimers() {
 		mTimers.clear();
-		Map<Integer, Integer> nextOffsets = new HashMap<>();
+		Set<TimerKey> currentKeys = new HashSet<>();
 
 		List<String> namespaceNames = new ArrayList<>(mZoneProperties.keySet());
 		Collections.sort(namespaceNames);
@@ -247,21 +250,24 @@ public class ZonePropertyManager implements Listener {
 				if (property == null) {
 					continue;
 				}
+				PropertyKey propertyKey = new PropertyKey(namespaceName, propertyName);
+				int index = 0;
 				for (ZoneTimer timer : property.getTimers()) {
-					int period = timer.getPeriod();
-					int offset = nextOffsets.getOrDefault(period, 0);
-					timer.setOffset(offset);
-					nextOffsets.put(period, (offset + 1) % period);
-					mTimers.add(new TimerEntry(namespaceName, propertyName, timer));
+					TimerKey timerKey = new TimerKey(propertyKey, index++);
+					currentKeys.add(timerKey);
+					mTimers.add(new TimerEntry(timerKey, timer));
 				}
 			}
 		}
+
+		mTimerOffsets.keySet().removeIf(key -> !currentKeys.contains(key.timer()));
 	}
 
 	/*
 	 * Timers run once per period per world while at least one player in that world is in
 	 * a zone with the owning property, regardless of how many players that is. The command
-	 * runs as the console at the location of one of those players.
+	 * runs as the console at the world's spawn point. Each timer gets its own offset in
+	 * each world, so the same timer in different worlds does not fire on the same tick.
 	 */
 	private void tickTimers() {
 		mTick++;
@@ -271,30 +277,60 @@ public class ZonePropertyManager implements Listener {
 
 		for (TimerEntry entry : mTimers) {
 			ZoneTimer timer = entry.mTimer;
-			if ((mTick + timer.getOffset()) % timer.getPeriod() != 0) {
+			PropertyKey property = entry.mKey.property();
+			Set<UUID> worldIds = mActiveWorlds.get(property);
+			if (worldIds == null || worldIds.isEmpty()) {
 				continue;
 			}
 
-			Map<String, Set<UUID>> namespace = mActivePlayers.get(entry.mNamespace);
-			Set<UUID> activePlayers = namespace == null ? null : namespace.get(entry.mName);
-			if (activePlayers == null || activePlayers.isEmpty()) {
-				continue;
-			}
-
-			Map<World, Player> worldPlayers = new HashMap<>();
-			for (UUID uuid : activePlayers) {
-				Player player = Bukkit.getPlayer(uuid);
-				if (player != null && player.isOnline()) {
-					worldPlayers.putIfAbsent(player.getWorld(), player);
+			Iterator<UUID> iterator = worldIds.iterator();
+			while (iterator.hasNext()) {
+				UUID worldId = iterator.next();
+				int offset = getTimerOffset(worldId, entry.mKey, timer.getPeriod());
+				if ((mTick + offset) % timer.getPeriod() != 0) {
+					continue;
 				}
-			}
 
-			for (Player player : worldPlayers.values()) {
+				World world = Bukkit.getWorld(worldId);
+				if (world == null || !hasActivePlayer(world, property)) {
+					iterator.remove();
+					continue;
+				}
+
+				Location spawn = world.getSpawnLocation();
 				NmsUtils.getVersionAdapter().runConsoleCommandSilently(
-					"execute at " + player.getName() + " run " + timer.getCommand()
+					"execute in " + world.getKey().asString()
+						+ " positioned " + spawn.getBlockX() + " " + spawn.getBlockY() + " " + spawn.getBlockZ()
+						+ " run " + timer.getCommand()
 				);
 			}
+
+			if (worldIds.isEmpty()) {
+				mActiveWorlds.remove(property);
+			}
 		}
+	}
+
+	private boolean hasActivePlayer(World world, PropertyKey property) {
+		for (Player player : world.getPlayers()) {
+			if (ZoneManager.getInstance().hasProperty(player.getLocation(), property.namespace(), property.name())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private int getTimerOffset(UUID worldId, TimerKey timerKey, int period) {
+		WorldTimerKey worldTimerKey = new WorldTimerKey(worldId, timerKey);
+		Integer existing = mTimerOffsets.get(worldTimerKey);
+		if (existing != null) {
+			return existing % period;
+		}
+
+		int offset = mNextOffsets.getOrDefault(period, 0);
+		mNextOffsets.put(period, (offset + 1) % period);
+		mTimerOffsets.put(worldTimerKey, offset);
+		return offset;
 	}
 
 	private void refreshActiveProperties(Player player) {
@@ -306,42 +342,20 @@ public class ZonePropertyManager implements Listener {
 		Map<String, Zone> zones = new TreeMap<>(fragment.getParents(player.getWorld()));
 		for (Map.Entry<String, Zone> zone : zones.entrySet()) {
 			for (String name : zone.getValue().getProperties()) {
-				addActivePlayer(zone.getKey(), name, player.getUniqueId());
+				ZoneProperty property = lookup(zone.getKey(), name);
+				if (property != null && !property.getTimers().isEmpty()) {
+					addActiveWorld(zone.getKey(), name, player.getWorld().getUID());
+				}
 			}
 		}
 	}
 
-	private void addActivePlayer(String namespace, String name, UUID uuid) {
+	private void addActiveWorld(String namespace, String name, UUID worldId) {
 		if (namespace == null || namespace.isEmpty() || name == null || name.isEmpty()) {
 			return;
 		}
 
-		mActivePlayers.computeIfAbsent(namespace, key -> new HashMap<>())
-			.computeIfAbsent(name, key -> new HashSet<>())
-			.add(uuid);
-	}
-
-	private void removeActivePlayer(String namespace, String name, UUID uuid) {
-		if (namespace == null || name == null) {
-			return;
-		}
-
-		Map<String, Set<UUID>> namespacePlayers = mActivePlayers.get(namespace);
-		if (namespacePlayers == null) {
-			return;
-		}
-
-		Set<UUID> players = namespacePlayers.get(name);
-		if (players != null) {
-			players.remove(uuid);
-			if (players.isEmpty()) {
-				namespacePlayers.remove(name);
-			}
-		}
-
-		if (namespacePlayers.isEmpty()) {
-			mActivePlayers.remove(namespace);
-		}
+		mActiveWorlds.computeIfAbsent(new PropertyKey(namespace, name), key -> new HashSet<>()).add(worldId);
 	}
 
 	private @Nullable ZoneProperty lookup(String namespace, String name) {
