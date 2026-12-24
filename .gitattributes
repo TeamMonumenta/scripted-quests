@@ -1,6 +1,6 @@
-# Handle line endings automatically for files detected as text
+# Check out files detected as text with LF on every platform
 # and leave all files detected as binary untouched.
-* text=auto
+* text=auto eol=lf
 
 #
 # The above will handle all files NOT found below
@@ -18,6 +18,9 @@
 *.txt           text
 *.xml           text
 *.yml           text
+
+# Windows batch files need CRLF
+*.bat           text eol=crlf
 
 # These files are binary and should be left untouched
 # (binary is a macro for -text -diff)
