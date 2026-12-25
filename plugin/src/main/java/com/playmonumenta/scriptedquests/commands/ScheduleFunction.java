@@ -11,6 +11,7 @@ import dev.jorel.commandapi.arguments.FunctionArgument;
 import dev.jorel.commandapi.arguments.LiteralArgument;
 import dev.jorel.commandapi.arguments.TimeArgument;
 import dev.jorel.commandapi.wrappers.FunctionWrapper;
+import dev.jorel.commandapi.wrappers.NativeProxyCommandSender;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,9 +25,13 @@ import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ProxiedCommandSender;
 import org.bukkit.entity.Entity;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.jetbrains.annotations.Nullable;
 
-public class ScheduleFunction {
+public class ScheduleFunction implements Listener {
 	private abstract static class DelayedAction implements Comparable<DelayedAction> {
 		protected final int mTargetTick;
 		private final long mSequence;
@@ -56,11 +61,13 @@ public class ScheduleFunction {
 
 	private static class DelayedFunction extends DelayedAction {
 		private final Object mSenderKey;
+		private final UUID mWorldId;
 		private final FunctionWrapper mFunction;
 
-		private DelayedFunction(int ticksDelay, long sequence, Object senderKey, FunctionWrapper functionIn) {
+		private DelayedFunction(int ticksDelay, long sequence, Object senderKey, UUID worldId, FunctionWrapper functionIn) {
 			super(ticksDelay, sequence);
 			mSenderKey = senderKey;
+			mWorldId = worldId;
 			mFunction = functionIn;
 		}
 
@@ -82,12 +89,10 @@ public class ScheduleFunction {
 	}
 
 	private static class DelayedCommand extends DelayedAction {
-		private final CommandSender mSender;
 		private final String mCommand;
 
-		private DelayedCommand(int ticksDelay, long sequence, CommandSender sender, String command) {
+		private DelayedCommand(int ticksDelay, long sequence, String command) {
 			super(ticksDelay, sequence);
-			mSender = sender;
 			mCommand = command;
 		}
 
@@ -96,18 +101,13 @@ public class ScheduleFunction {
 			if (isCancelled()) {
 				return;
 			}
-			CommandSender sender = mSender;
-			if (sender instanceof ProxiedCommandSender) {
-				sender = ((ProxiedCommandSender) sender).getCallee();
-			}
-			NmsUtils.getVersionAdapter().runConsoleCommandSilently(sender instanceof Entity ? "execute as " + ((Entity) sender).getUniqueId() + " at @s run " + mCommand : mCommand);
+			NmsUtils.getVersionAdapter().runConsoleCommandSilently(mCommand);
 		}
 
 		@Override
 		public String toString() {
 			return "DelayedCommand{" +
-				       "mSender=" + mSender +
-				       ", mCommand='" + mCommand + '\'' +
+				       "mCommand='" + mCommand + '\'' +
 				       '}';
 		}
 	}
@@ -201,16 +201,7 @@ public class ScheduleFunction {
 				DelayedAction entry = mActions.poll();
 				mActionsToRun.add(entry);
 				if (entry instanceof DelayedFunction delayedFunction) {
-					Object senderKey = delayedFunction.mSenderKey;
-					SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(senderKey);
-					if (senderDelayedTasks == null) {
-						MMLog.warning("[ScheduleFunction] Somehow running a delayed function for an unregistered sender");
-					} else {
-						senderDelayedTasks.removeDelayedFunction(delayedFunction);
-						if (senderDelayedTasks.isEmpty()) {
-							mSenderDelayedTasks.remove(senderKey);
-						}
-					}
+					removeFromSender(delayedFunction);
 				}
 				MMLog.debug("Preparing to run " + entry);
 			}
@@ -254,7 +245,7 @@ public class ScheduleFunction {
 				new CommandAPICommand("function")
 					.withArguments(functionArg)
 					.withArguments(timeArg)
-					.executes((sender, args) -> {
+					.executesNative((sender, args) -> {
 						return addDelayedFunction(sender, args.getByArgument(functionArg), args.getByArgument(timeArg));
 					}))
 			.withSubcommand(
@@ -262,7 +253,7 @@ public class ScheduleFunction {
 					.withArguments(functionArg)
 					.withArguments(timeArg)
 					.withArguments(new LiteralArgument("add"))
-					.executes((sender, args) -> {
+					.executesNative((sender, args) -> {
 						return addDelayedFunction(sender, args.getByArgument(functionArg), args.getByArgument(timeArg));
 					}))
 			.withSubcommand(
@@ -270,7 +261,7 @@ public class ScheduleFunction {
 					.withArguments(functionArg)
 					.withArguments(timeArg)
 					.withArguments(new LiteralArgument("append"))
-					.executes((sender, args) -> {
+					.executesNative((sender, args) -> {
 						return appendDelayedFunction(sender, args.getByArgument(functionArg), args.getByArgument(timeArg));
 					}))
 			.withSubcommand(
@@ -278,13 +269,13 @@ public class ScheduleFunction {
 					.withArguments(functionArg)
 					.withArguments(timeArg)
 					.withArguments(new LiteralArgument("replace"))
-					.executes((sender, args) -> {
+					.executesNative((sender, args) -> {
 						return replaceDelayedFunction(sender, args.getByArgument(functionArg), args.getByArgument(timeArg));
 					}))
 			.withSubcommand(
 				new CommandAPICommand("clear")
 					.withArguments(functionArg)
-					.executes((sender, args) -> {
+					.executesNative((sender, args) -> {
 						return clearDelayedFunction(sender, args.getByArgument(functionArg));
 					}))
 			.register();
@@ -315,12 +306,13 @@ public class ScheduleFunction {
 		}
 	}
 
-	private int addDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
+	private int addDelayedFunction(NativeProxyCommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
 		Object senderKey = senderKey(sender);
+		UUID worldId = sender.getWorld().getUID();
 		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, worldId, function);
 			senderDelayedTasks.addDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
@@ -329,28 +321,32 @@ public class ScheduleFunction {
 
 	private int addDelayedCommand(CommandSender sender, String command, int ticks) {
 		int targetTick = getTargetTick(ticks);
-		addDelayedAction(new DelayedCommand(targetTick, mNextSequence++, sender, command));
+		CommandSender callee = sender instanceof ProxiedCommandSender proxied ? proxied.getCallee() : sender;
+		String fullCommand = callee instanceof Entity entity ? "execute as " + entity.getUniqueId() + " at @s run " + command : command;
+		addDelayedAction(new DelayedCommand(targetTick, mNextSequence++, fullCommand));
 		return targetTick;
 	}
 
-	private int appendDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
+	private int appendDelayedFunction(NativeProxyCommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
 		Object senderKey = senderKey(sender);
+		UUID worldId = sender.getWorld().getUID();
 		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, worldId, function);
 			senderDelayedTasks.appendDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
 		return targetTick;
 	}
 
-	private int replaceDelayedFunction(CommandSender sender, FunctionWrapper[] functions, int ticks) {
+	private int replaceDelayedFunction(NativeProxyCommandSender sender, FunctionWrapper[] functions, int ticks) {
 		int targetTick = getTargetTick(ticks);
 		Object senderKey = senderKey(sender);
+		UUID worldId = sender.getWorld().getUID();
 		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.computeIfAbsent(senderKey, k -> new SenderDelayedTasks());
 		for (FunctionWrapper function : functions) {
-			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, function);
+			DelayedFunction delayedFunction = new DelayedFunction(targetTick, mNextSequence++, senderKey, worldId, function);
 			senderDelayedTasks.replaceDelayedFunction(delayedFunction);
 			addDelayedAction(delayedFunction);
 		}
@@ -370,6 +366,39 @@ public class ScheduleFunction {
 			}
 		}
 		return cleared;
+	}
+
+	/*
+	 * A scheduled function keeps the world it was came from in memory. Dungeon music schedules itself 10 minutes
+	 * ahead, so without this an unloaded instance would take up memory for that long.
+	 */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void worldUnloadEvent(WorldUnloadEvent event) {
+		UUID worldId = event.getWorld().getUID();
+		List<DelayedFunction> dropped = new ArrayList<>();
+		for (DelayedAction action : mActions) {
+			if (action instanceof DelayedFunction function && function.mWorldId.equals(worldId)) {
+				dropped.add(function);
+			}
+		}
+		for (DelayedFunction function : dropped) {
+			MMLog.debug("Dropping " + function + " as its world '" + event.getWorld().getName() + "' unloads");
+			function.setCancelled();
+			mActions.remove(function);
+			removeFromSender(function);
+		}
+	}
+
+	private void removeFromSender(DelayedFunction function) {
+		SenderDelayedTasks senderDelayedTasks = mSenderDelayedTasks.get(function.mSenderKey);
+		if (senderDelayedTasks == null) {
+			MMLog.warning("[ScheduleFunction] Somehow removing a delayed function for an unregistered sender");
+			return;
+		}
+		senderDelayedTasks.removeDelayedFunction(function);
+		if (senderDelayedTasks.isEmpty()) {
+			mSenderDelayedTasks.remove(function.mSenderKey);
+		}
 	}
 
 	/* Run all the remaining commands now, even though they are scheduled for later */

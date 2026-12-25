@@ -162,6 +162,7 @@ public class Plugin extends JavaPlugin {
 			manager.registerEvents(mTranslationsManager, this);
 		}
 		manager.registerEvents(mTimerManager, this);
+		manager.registerEvents(mScheduledFunctionsManager, this);
 		manager.registerEvents(mZonePropertyManager, this);
 		manager.registerEvents(mTradeManager, this);
 		manager.registerEvents(mZoneEventListener, this);
