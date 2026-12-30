@@ -97,6 +97,7 @@ public class SongManager {
 			if (now.isBefore(mLoginFixExpiry)) {
 				showDebugStr(() -> "too early, will retry at " + mLoginFixExpiry);
 				mIsRunning.set(false);
+				reschedule();
 				return;
 			}
 
@@ -113,16 +114,21 @@ public class SongManager {
 				cancelNow();
 			}
 
-			if (mNow == null) {
-				if (mNext == null) {
-					showDebugStr(() -> "no song to play at " + now);
-					mIsRunning.set(false);
-					return;
-				}
-				mNow = mNext;
-				if (!mNext.mIsLoop) {
-					mNext = null;
-				}
+			if (mNow != null) {
+				// Another command started this song after the timer went off
+				showDebugStr(() -> "song is already playing");
+				mIsRunning.set(false);
+				return;
+			}
+
+			if (mNext == null) {
+				showDebugStr(() -> "no song to play at " + now);
+				mIsRunning.set(false);
+				return;
+			}
+			mNow = mNext;
+			if (!mNext.mIsLoop) {
+				mNext = null;
 			}
 
 			mNextTime = LocalDateTime.now(TIMEZONE).plus(mNow.mSongDuration, ChronoUnit.MILLIS);
@@ -189,6 +195,11 @@ public class SongManager {
 				long result = now.until(mLoginFixExpiry, ChronoUnit.MILLIS);
 				showDebugStr(() -> "millisToRefresh(): " + result + " (login fix expiry)");
 				return result;
+			}
+
+			if (mNow == null && mNext != null) {
+				showDebugStr(() -> "millisToRefresh(): 0 (nothing is playing and a song is waiting)");
+				return 0L;
 			}
 
 			if (now.isAfter(mNextTime)) {
