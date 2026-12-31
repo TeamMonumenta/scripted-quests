@@ -248,6 +248,7 @@ an NPC, quest components are run in-order (more than one may be executed).
 - Schedules a function to run #ticks later. This is the exact same function provided in
   1.14+, except it also allows the same function to be scheduled more than once, and
   preserves the executing entity and location.
+- A function is dropped if the world it was scheduled in unloads before it runs.
 
 `/setvelocity <@e> <x> <y> <z>`
 - permission: `scriptedquests.setvelocity`
