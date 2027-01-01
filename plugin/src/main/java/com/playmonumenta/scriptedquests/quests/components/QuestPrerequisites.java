@@ -24,6 +24,7 @@ import com.playmonumenta.scriptedquests.quests.components.prerequisites.Prerequi
 import com.playmonumenta.scriptedquests.quests.components.prerequisites.PrerequisiteXP;
 import com.playmonumenta.scriptedquests.quests.components.prerequisites.PrerequisiteZoneProperties;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -204,6 +205,9 @@ public class QuestPrerequisites implements PrerequisiteBase {
 					throw new Exception("Unknown prerequisites key: '" + key + "'");
 			}
 		}
+
+		// Looking at a block can mean waiting for its chunk to load, so the others get to rule it out first
+		mPrerequisites.sort(Comparator.comparing(prerequisite -> prerequisite instanceof PrerequisiteTestForBlock));
 	}
 
 	public QuestPrerequisites() {
