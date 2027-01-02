@@ -10,7 +10,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
-import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.CommandBlock;
 import org.bukkit.entity.ArmorStand;
@@ -121,8 +120,8 @@ public class CommandTimerInstance {
 	}
 
 	private static void setAutoState(Location loc, boolean auto) {
-		Block block = loc.getBlock();
-		BlockState state = block.getState();
+		// Without a snapshot, which would copy all of the command block's data each time
+		BlockState state = loc.getBlock().getState(false);
 		if (state instanceof CommandBlock commandBlock) {
 			NmsUtils.getVersionAdapter().setAutoState(commandBlock, auto);
 		} else {

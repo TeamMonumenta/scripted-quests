@@ -173,6 +173,10 @@ public class SelectiveNPCVisibilityHandler extends PacketAdapter implements List
 	}
 
 	private boolean isVisible(Entity entity, Player player) {
+		return isVisible(entity, player, mPlugin.mNpcManager.getInteractNPC(entity));
+	}
+
+	private boolean isVisible(Entity entity, Player player, @Nullable List<QuestNpc> npcFiles) {
 		if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
 			return true;
 		}
@@ -180,7 +184,6 @@ public class SelectiveNPCVisibilityHandler extends PacketAdapter implements List
 			    && entity.getScoreboardTags().contains(RaceManager.ARMOR_STAND_RACE_TAG)) {
 			return entity.getScoreboardTags().contains(RaceManager.ARMOR_STAND_ID_PREFIX_TAG + player.getUniqueId());
 		}
-		List<QuestNpc> npcFiles = mPlugin.mNpcManager.getInteractNPC(entity);
 		if (npcFiles == null || npcFiles.stream().noneMatch(QuestNpc::hasVisibilityPrerequisites)) {
 			return true;
 		}
@@ -230,12 +233,18 @@ public class SelectiveNPCVisibilityHandler extends PacketAdapter implements List
 				if (!mEnabledEntityTypes.contains(entity.getType())) {
 					continue;
 				}
-				for (Player player : mProtocolManager.getEntityTrackers(entity)) {
+				List<Player> trackers = mProtocolManager.getEntityTrackers(entity);
+				if (trackers.isEmpty()) {
+					continue;
+				}
+				// Finding the NPC converts the entity's name, which is slow, so do it once and not for each player
+				List<QuestNpc> npcFiles = mPlugin.mNpcManager.getInteractNPC(entity);
+				for (Player player : trackers) {
 					Set<Integer> hiddenEntities = mHiddenEntities.get(player.getUniqueId());
 					if (hiddenEntities != null && hiddenEntities.contains(entity.getEntityId())) {
 						continue;
 					}
-					if (!isVisible(entity, player)) {
+					if (!isVisible(entity, player, npcFiles)) {
 						mHiddenEntities.computeIfAbsent(player.getUniqueId(), uuid -> new HashSet<>()).add(entity.getEntityId());
 						sendEntityDestroyPacket(entity, player);
 					}

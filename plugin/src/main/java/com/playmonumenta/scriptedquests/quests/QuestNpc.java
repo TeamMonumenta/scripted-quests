@@ -11,6 +11,7 @@ import com.playmonumenta.scriptedquests.utils.MessagingUtils;
 import java.util.List;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -23,6 +24,7 @@ import org.jetbrains.annotations.Nullable;
  * combined into a single QuestNpc
  */
 public class QuestNpc {
+	private static final Pattern RE_NOT_IN_NPC_NAME = Pattern.compile("[^a-zA-Z0-9-]");
 	private static final List<String> VALID_KEYS = List.of(
 		"npc",
 		"display_name",
@@ -158,7 +160,7 @@ public class QuestNpc {
 	}
 
 	public static String squashNpcName(String name) {
-		return MessagingUtils.plainFromLegacy(name).replaceAll("[^a-zA-Z0-9-]", "");
+		return RE_NOT_IN_NPC_NAME.matcher(MessagingUtils.plainFromLegacy(name)).replaceAll("");
 	}
 
 	public boolean areFilePrerequisitesMet(QuestContext context) {
